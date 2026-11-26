@@ -10,31 +10,22 @@
     var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var CARD = '.bg-white.rounded-2xl, .bg-white.rounded-xl, .bg-gradient-to-r.rounded-2xl, .bg-gradient-to-br.rounded-2xl, header.rounded-2xl';
     var THROTTLE_MS = 90000;   // wadah yang sama tidak dianimasikan ulang terlalu sering (mis. polling)
-    var io = null;
 
-    function ensureIO() {
-        if (io || !('IntersectionObserver' in window)) return;
-        io = new IntersectionObserver(function (entries) {
-            entries.forEach(function (e) {
-                if (e.isIntersecting) { e.target.classList.add('rv-in'); io.unobserve(e.target); }
-            });
-        }, { threshold: 0.06, rootMargin: '0px 0px -4% 0px' });
-    }
-
+    // Animasi memakai CSS animation (class .rv-go) yang selalu berakhir normal,
+    // jadi kartu tidak mungkin "nyangkut" transparan.
     function reveal(list, base) {
         if (reduce) return;
-        ensureIO();
-        var n = 0;
+        var now = Date.now(), n = 0;
         list.forEach(function (el) {
-            if (el._rv || el.closest('.bnav') || el.closest('[data-no-anim]')) return;
-            el._rv = true;
-            el.style.setProperty('--rv-d', Math.min((base || 0) + n * 55, 600) + 'ms');
-            el.classList.add('rv');
+            if (el.closest('.bnav') || el.closest('[data-no-anim]')) return;
+            if (el._rvT && now - el._rvT < 1500) return;
+            el._rvT = now;
+            el.style.setProperty('--rv-d', Math.min((base || 0) + n * 55, 500) + 'ms');
+            el.classList.remove('rv-go');
+            void el.offsetWidth;
+            el.classList.add('rv-go');
             n++;
-            if (io) io.observe(el);
-            else el.classList.add('rv-in');
-            // jaring pengaman: jangan sampai ada kartu tertinggal tak terlihat
-            setTimeout(function () { el.classList.add('rv-in'); }, 1800 + n * 60);
+            setTimeout(function () { el.classList.remove('rv-go'); }, 1500);
         });
     }
 
@@ -48,7 +39,6 @@
     // Halaman / panel yang baru ditampilkan (class "hidden" dilepas)
     function onShown(el) {
         if (el.id === 'pin-modal' || el.id === 'hapus-akun-modal') return;
-        el.querySelectorAll && el.querySelectorAll('.rv').forEach(function (x) { x._rv = false; x.classList.remove('rv', 'rv-in'); });
         reveal(kartuDi(el), 40);
     }
 
