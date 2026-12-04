@@ -116,36 +116,11 @@
     }
 
 
-    // ================================================================
-    // JAM HEADER (WIB, berdetak tiap detik) + tanggal selalu mutakhir
-    // ================================================================
-    function setupJam() {
-        var jam = document.getElementById('header-jam');
-        if (!jam) return;
-        var fJam = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-        var fTgl = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-        var tglTerakhir = '';
-        function tik() {
-            var now = new Date();
-            jam.textContent = fJam.format(now);
-            var t = fTgl.format(now);
-            if (t !== tglTerakhir) {
-                tglTerakhir = t;
-                var el = document.getElementById('current-date-display');
-                if (el) el.textContent = t;
-            }
-        }
-        tik();
-        setInterval(function () { if (!document.hidden) tik(); }, 1000);
-        document.addEventListener('visibilitychange', function () { if (!document.hidden) tik(); });
-    }
-
     function mulai() {
         mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
         reveal(kartuDi(document.body), 120);
         setupRipple();
         setupAbsenCepat();
-        setupJam();
     }
 
     // ---- ripple pada tombol ----

@@ -73,7 +73,9 @@ function resetUtbkState() {
 
 // ---------- Helper umum ----------
 function utbkIsEligible() {
-    return !!activeUser && getKelasKey(activeUser) === 'utbk' && activeUser.role !== 'wali_kelas';
+    // Fitur UTBK (UTBK Corner, ringkasan Home, tab Peringkat UTBK, kartu Profil) hanya untuk Akun Umum.
+    // Akun Arexcii (siswa, pengurus, wali kelas) tidak memiliki fitur UTBK.
+    return !!activeUser && activeUser.jenis === 'umum';
 }
 function utbkNum(v) {
     if (v === null || v === undefined || v === '') return null;
