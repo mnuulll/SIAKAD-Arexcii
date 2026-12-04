@@ -1028,7 +1028,7 @@
                         </div>
                     </div>
 
-                    <form id="form-yearbook" onsubmit="submitYearbook(event)" class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-100">
+                    <form id="form-yearbook" onsubmit="submitYearbook(event)" class="grid grid-cols-1 md:grid-cols-3 gap-4 items-end bg-slate-50 p-4 rounded-xl border border-slate-100">
                         <div>
                             <label class="block text-xs font-semibold text-slate-500 mb-1.5">Siswa Penabung</label>
                             <select id="yearbook-siswa" required class="w-full bg-white border border-slate-200 text-slate-800 py-2 px-3 rounded-lg text-sm focus:ring-primary-500">
@@ -1039,24 +1039,13 @@
                             <label class="block text-xs font-semibold text-slate-500 mb-1.5">Jumlah Nominal (Rp)</label>
                             <input type="number" id="yearbook-nominal" min="500" step="500" placeholder="10000" required class="w-full bg-white border border-slate-200 py-1.5 px-3 rounded-lg text-sm focus:ring-primary-500">
                         </div>
-                        <div>
-                            <label class="block text-xs font-semibold text-slate-500 mb-1.5">Jenis Transaksi</label>
-                            <div class="flex bg-white p-1 rounded-lg border border-slate-200 text-xs font-medium justify-between gap-1">
-                                <label class="flex-grow text-center py-1.5 px-2 rounded cursor-pointer transition hover:bg-slate-100 has-[:checked]:bg-emerald-500 has-[:checked]:text-white">
-                                    <input type="radio" name="yearbook-jenis" value="setor" checked required class="sr-only"> Setor
-                                </label>
-                                <label class="flex-grow text-center py-1.5 px-2 rounded cursor-pointer transition hover:bg-slate-100 has-[:checked]:bg-amber-500 has-[:checked]:text-white">
-                                    <input type="radio" name="yearbook-jenis" value="tarik" class="sr-only"> Tarik
-                                </label>
-                            </div>
-                        </div>
                         <div class="flex gap-2">
                             <div class="flex-grow">
                                 <label class="block text-xs font-semibold text-slate-500 mb-1.5">Catatan (Keterangan)</label>
                                 <input type="text" id="yearbook-ket" placeholder="Opsional..." class="w-full bg-white border border-slate-200 py-2 px-3 rounded-lg text-sm focus:ring-primary-500">
                             </div>
                             <button type="submit" class="bg-primary-600 hover:bg-primary-700 active:bg-primary-800 text-white px-4 py-2 rounded-lg font-bold text-xs h-[38px] transition flex items-center gap-1 shrink-0 shadow">
-                                <i data-lucide="plus" class="w-4 h-4"></i> Transaksi
+                                <i data-lucide="plus" class="w-4 h-4"></i> Setor
                             </button>
                         </div>
                     </form>
