@@ -1,8 +1,8 @@
 // ====================================================================
 // ANIMASI TEMA LIQUID GLASS
 // - Reveal bertahap saat halaman/kartu muncul
-// - Ripple pada tombol, spotlight kursor pada kartu
-// - Progress bar scroll
+// - Ripple pada tombol
+// - Bantuan absensi sekretaris (Semua Hadir + penghitung)
 // Aman dipakai bersama kode lama: tidak mengubah logika aplikasi apa pun.
 // ====================================================================
 (function () {
@@ -59,46 +59,67 @@
         });
     });
 
+
+    // ================================================================
+    // BANTUAN ABSENSI SEKRETARIS: tombol "Semua Hadir" + penghitung terisi
+    // (hanya mengisi siswa yang BELUM punya catatan di tanggal terpilih;
+    //  yang sudah diisi tidak ditimpa)
+    // ================================================================
+    function setupAbsenCepat() {
+        var tb = document.getElementById('sekr-absen-table-body');
+        if (!tb || document.getElementById('absen-bar')) return;
+        var kotak = tb.closest('table') && tb.closest('table').parentElement;
+        if (!kotak) return;
+        var bar = document.createElement('div');
+        bar.id = 'absen-bar';
+        bar.className = 'absen-bar';
+        bar.innerHTML = '<div><div class="absen-info" id="absen-info">Terisi 0 / 0</div>' +
+            '<div class="absen-legend"><span>H Hadir</span><span>I Izin</span><span>S Sakit</span><span>D Dispen</span><span>A Alpha</span></div></div>' +
+            '<button type="button" class="absen-btn" id="absen-semua-hadir">✓ Semua Hadir (yang belum diisi)</button>';
+        kotak.parentElement.insertBefore(bar, kotak);
+
+        function hitung() {
+            var rows = tb.querySelectorAll('tr'), total = 0, isi = 0;
+            rows.forEach(function (tr) {
+                if (!tr.querySelector('button')) return;
+                total++;
+                if (tr.querySelector('button:not(.bg-slate-100)')) isi++;
+            });
+            var info = document.getElementById('absen-info');
+            if (info) info.textContent = 'Terisi ' + isi + ' / ' + total + (total && isi === total ? '  ✓ lengkap' : '');
+        }
+        new MutationObserver(hitung).observe(tb, { childList: true });
+        hitung();
+
+        document.getElementById('absen-semua-hadir').addEventListener('click', async function () {
+            var btn = this;
+            try {
+                if (typeof supabaseClient === 'undefined' || !supabaseClient) return;
+                var tgl = getSekrTanggalTerpilih();
+                var res = await supabaseClient.from('absensi').select('siswa_id').eq('tanggal', tgl);
+                if (res.error) throw res.error;
+                var sudah = new Set((res.data || []).map(function (x) { return x.siswa_id; }));
+                var baru = getSiswaOnly().filter(function (s) { return !sudah.has(s.id); });
+                if (!baru.length) { alert('Semua siswa sudah terisi untuk tanggal ini.'); return; }
+                if (!confirm('Tandai ' + baru.length + ' siswa yang belum diisi sebagai HADIR pada ' + tgl + '?')) return;
+                btn.disabled = true;
+                var rows = baru.map(function (s) { return { siswa_id: s.id, tanggal: tgl, status: 'Hadir', keterangan: '' }; });
+                var up = await supabaseClient.from('absensi').upsert(rows, { onConflict: 'siswa_id,tanggal' });
+                if (up.error) throw up.error;
+                await loadSekretarisPanel();
+                if (tgl === wibTanggalIso()) { await loadBaseDashboardStats(); renderSiswaAttendanceCalendar(); }
+            } catch (err) {
+                console.error('Gagal isi semua hadir:', err);
+                alert('Gagal menyimpan: ' + (err && err.message ? err.message : err));
+            } finally { btn.disabled = false; }
+        });
+    }
+
     function mulai() {
         mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
         reveal(kartuDi(document.body), 120);
-        setupProgress();
-        setupPointer();
         setupRipple();
-    }
-
-    // ---- progress scroll ----
-    function setupProgress() {
-        var bar = document.createElement('div');
-        bar.id = 'scroll-progress';
-        document.body.appendChild(bar);
-        var tick = false;
-        function upd() {
-            var h = document.documentElement.scrollHeight - window.innerHeight;
-            bar.style.transform = 'scaleX(' + (h > 0 ? Math.min(window.scrollY / h, 1) : 0) + ')';
-            tick = false;
-        }
-        window.addEventListener('scroll', function () { if (!tick) { tick = true; requestAnimationFrame(upd); } }, { passive: true });
-        upd();
-    }
-
-    // ---- spotlight kursor di kartu (hanya perangkat dengan mouse) ----
-    function setupPointer() {
-        if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches || reduce) return;
-        var raf = 0, ev = null;
-        document.addEventListener('pointermove', function (e) {
-            ev = e;
-            if (raf) return;
-            raf = requestAnimationFrame(function () {
-                raf = 0;
-                var card = ev.target.closest && ev.target.closest('.bg-white.rounded-2xl');
-                if (!card) return;
-                if (!card.classList.contains('spot')) card.classList.add('spot');
-                var r = card.getBoundingClientRect();
-                card.style.setProperty('--mx', (ev.clientX - r.left) + 'px');
-                card.style.setProperty('--my', (ev.clientY - r.top) + 'px');
-            });
-        }, { passive: true });
+        setupAbsenCepat();
     }
 
     // ---- ripple pada tombol ----

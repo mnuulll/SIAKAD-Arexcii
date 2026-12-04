@@ -1503,9 +1503,16 @@ async function previewRekapTabungan(prefix) {
         const kotak = (label, angka, warna) => `<div class="bg-white rounded-lg border border-slate-200 py-2 px-1">
             <p class="text-[10px] font-semibold text-slate-500 uppercase tracking-wide">${label}</p>
             <p class="text-xs sm:text-sm font-bold ${warna}">${formatRupiah(angka)}</p></div>`;
-        box.innerHTML = kotak('Setor', r.totSetor, 'text-emerald-700')
-            + kotak('Tarik', r.totTarik, 'text-amber-700')
-            + kotak('Saldo akhir', r.totAkhir, 'text-slate-900');
+        if (prefix === 'yearbook' && !(r.totTarik > 0)) {
+            // Yearbook tidak punya fitur tarik: tampilkan saldo awal, setor, saldo akhir
+            box.innerHTML = kotak('Saldo awal', r.totAwal, 'text-slate-700')
+                + kotak('Setor', r.totSetor, 'text-emerald-700')
+                + kotak('Saldo akhir', r.totAkhir, 'text-slate-900');
+        } else {
+            box.innerHTML = kotak('Setor', r.totSetor, 'text-emerald-700')
+                + kotak('Tarik', r.totTarik, 'text-amber-700')
+                + kotak('Saldo akhir', r.totAkhir, 'text-slate-900');
+        }
     } catch (err) {
         console.error('Gagal menghitung rekap tabungan:', err);
         box.innerHTML = '<p class="col-span-3 text-xs text-rose-600 py-1">Rekap belum bisa dihitung. Periksa koneksi lalu coba lagi.</p>';
@@ -1530,58 +1537,67 @@ async function downloadRekapTabungan(prefix) {
     const namaById = Object.fromEntries(siswa.map(x => [x.id, x.nama]));
     const kosong = { awal: 0, setor: 0, tarik: 0, jumlah: 0, bulan: {} };
 
+    // Yearbook tidak punya fitur tarik -> kolom Tarik/Jenis hanya dimunculkan bila ADA data tarik lama
+    // (supaya saldo lama tetap cocok). Tabungan lain tetap seperti biasa.
+    const adaTarik = prefix !== 'yearbook' || r.totTarik > 0;
+
     // Sheet 1: rekap seluruh rentang per siswa
     const rekap = [
         [`Rekap ${cfg.judul} - ${judulRentang}`], [],
-        ['No', 'Nama Siswa', 'Saldo Awal', 'Total Setor', 'Total Tarik', 'Saldo Akhir', 'Jumlah Transaksi']
+        ['No', 'Nama Siswa', 'Saldo Awal', 'Total Setor', ...(adaTarik ? ['Total Tarik'] : []), 'Saldo Akhir', 'Jumlah Transaksi']
     ];
     siswa.forEach((x, i) => {
         const v = r.per[x.id] || kosong;
-        rekap.push([i + 1, x.nama, v.awal, v.setor, v.tarik, v.awal + v.setor - v.tarik, v.jumlah]);
+        rekap.push([i + 1, x.nama, v.awal, v.setor, ...(adaTarik ? [v.tarik] : []), v.awal + v.setor - v.tarik, v.jumlah]);
     });
-    rekap.push(['', 'TOTAL', r.totAwal, r.totSetor, r.totTarik, r.totAkhir, r.transaksiRentang.length]);
+    rekap.push(['', 'TOTAL', r.totAwal, r.totSetor, ...(adaTarik ? [r.totTarik] : []), r.totAkhir, r.transaksiRentang.length]);
     const ws1 = XLSX.utils.aoa_to_sheet(rekap);
-    ws1['!cols'] = [{ wch: 5 }, { wch: 30 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 18 }];
+    ws1['!cols'] = [5, 30, 14, 14, ...(adaTarik ? [14] : []), 14, 18].map(w => ({ wch: w }));
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws1, 'Rekap per Siswa');
 
-    // Sheet 2 (hanya jika lebih dari satu bulan): setor & tarik tiap bulan
+    // Sheet 2 (hanya jika lebih dari satu bulan): setor (& tarik bila ada) tiap bulan
     if (daftar.length > 1) {
+        const lebar = adaTarik ? 2 : 1;
         const kepala = ['No', 'Nama Siswa'];
-        daftar.forEach(b => { kepala.push(`${waktuLabelBulan(b)} Setor`, `${waktuLabelBulan(b)} Tarik`); });
+        daftar.forEach(b => {
+            kepala.push(`${waktuLabelBulan(b)} Setor`);
+            if (adaTarik) kepala.push(`${waktuLabelBulan(b)} Tarik`);
+        });
         const perBulan = [kepala];
-        const total = daftar.flatMap(() => [0, 0]);
+        const total = daftar.flatMap(() => Array(lebar).fill(0));
         siswa.forEach((x, i) => {
             const v = r.per[x.id] || kosong;
             const baris = [i + 1, x.nama];
             daftar.forEach((b, k) => {
                 const m = v.bulan[b] || { setor: 0, tarik: 0 };
-                baris.push(m.setor, m.tarik);
-                total[k * 2] += m.setor; total[k * 2 + 1] += m.tarik;
+                baris.push(m.setor);
+                total[k * lebar] += m.setor;
+                if (adaTarik) { baris.push(m.tarik); total[k * lebar + 1] += m.tarik; }
             });
             perBulan.push(baris);
         });
         perBulan.push(['', 'TOTAL', ...total]);
         const ws2 = XLSX.utils.aoa_to_sheet(perBulan);
-        ws2['!cols'] = [{ wch: 5 }, { wch: 30 }, ...daftar.flatMap(() => [{ wch: 18 }, { wch: 18 }])];
+        ws2['!cols'] = [{ wch: 5 }, { wch: 30 }, ...daftar.flatMap(() => Array(lebar).fill({ wch: 18 }))];
         XLSX.utils.book_append_sheet(wb, ws2, 'Per Bulan');
     }
 
     // Sheet terakhir: seluruh transaksi di rentang itu (tanggal & jam WIB)
-    const detail = [['Tanggal', 'Jam (WIB)', 'Nama Siswa', 'Jenis', 'Nominal', 'Keterangan']];
+    const detail = [['Tanggal', 'Jam (WIB)', 'Nama Siswa', ...(adaTarik ? ['Jenis'] : []), 'Nominal', 'Keterangan']];
     r.transaksiRentang.forEach(t => {
         detail.push([
             fmtTgl(t.tanggal, { day: 'numeric', month: 'short', year: 'numeric' }),
             fmtJam(t.tanggal),
             namaById[t.siswa_id] || 'Unknown',
-            t.jenis === 'setor' ? 'Setor' : 'Tarik',
+            ...(adaTarik ? [t.jenis === 'setor' ? 'Setor' : 'Tarik'] : []),
             t.nominal,
             t.keterangan || ''
         ]);
     });
     const ws3 = XLSX.utils.aoa_to_sheet(detail);
-    ws3['!cols'] = [{ wch: 14 }, { wch: 10 }, { wch: 30 }, { wch: 8 }, { wch: 14 }, { wch: 30 }];
+    ws3['!cols'] = [14, 10, 30, ...(adaTarik ? [8] : []), 14, 30].map(w => ({ wch: w }));
     XLSX.utils.book_append_sheet(wb, ws3, 'Transaksi');
 
     const sufiks = daftar.length > 1 ? `${daftar[0]}_sd_${daftar[daftar.length - 1]}` : daftar[0];
@@ -1885,7 +1901,7 @@ async function submitYearbook(e) {
 
     const siswaId = document.getElementById('yearbook-siswa').value;
     const nominal = parseInt(document.getElementById('yearbook-nominal').value);
-    const jenis = document.querySelector('input[name="yearbook-jenis"]:checked')?.value;
+    const jenis = 'setor';   // fitur tarik Yearbook sudah dihapus: hanya setoran
     const keterangan = document.getElementById('yearbook-ket').value;
 
     if (!siswaId || !nominal || !jenis) {
@@ -1915,7 +1931,7 @@ async function submitYearbook(e) {
         await loadBaseDashboardStats();
         await loadSiswaNabungRiwayat();
 
-        alert(`Transaksi tabungan yearbook ${jenis} sebesar ${formatRupiah(nominal)} berhasil dicatat!`);
+        alert(`Setoran tabungan yearbook sebesar ${formatRupiah(nominal)} berhasil dicatat!`);
     } catch (err) {
         console.error("Gagal mencatat transaksi tabungan yearbook:", err);
         alert("Error mencatatkan tabungan yearbook: " + err.message);
