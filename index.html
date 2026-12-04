@@ -1326,5 +1326,34 @@
     <script src="js/nav.js"></script>
     <script src="js/auth.js"></script>
     <script src="js/pwa.js"></script>
+    <!-- Jam & tanggal header (WIB). Ditaruh langsung di sini supaya tidak bergantung pada file lain. -->
+    <script>
+    (function () {
+        function mulaiJam() {
+            var jam = document.getElementById('header-jam');
+            if (!jam) return;
+            var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+            var NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            var NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            var tglTerakhir = '';
+            function tik() {
+                // WIB = UTC+7 (dihitung manual, jadi tidak tergantung dukungan Intl di browser)
+                var w = new Date(Date.now() + 7 * 3600 * 1000);
+                jam.textContent = pad(w.getUTCHours()) + ':' + pad(w.getUTCMinutes()) + ':' + pad(w.getUTCSeconds());
+                var t = NAMA_HARI[w.getUTCDay()] + ', ' + w.getUTCDate() + ' ' + NAMA_BULAN[w.getUTCMonth()] + ' ' + w.getUTCFullYear();
+                if (t !== tglTerakhir) {
+                    tglTerakhir = t;
+                    var el = document.getElementById('current-date-display');
+                    if (el) el.textContent = t;
+                }
+            }
+            tik();
+            setInterval(tik, 1000);
+            document.addEventListener('visibilitychange', tik);
+        }
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mulaiJam);
+        else mulaiJam();
+    })();
+    </script>
 </body>
 </html>
